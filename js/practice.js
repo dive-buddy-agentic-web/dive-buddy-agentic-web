@@ -212,10 +212,10 @@ export function simAction(state, action) {
     return state;
   }
   if (action === 'inflate') {
-    state.lift = Math.max(-24, state.lift - 6);
+    state.lift = Math.max(-16, state.lift - 4);
     state.air = Math.max(0, state.air - 1);
   } else if (action === 'deflate') {
-    state.lift = Math.min(24, state.lift + 6);
+    state.lift = Math.min(16, state.lift + 4);
   } else if (action === 'eq') {
     state.needEq = false;
     state.lastEq = state.depth;
@@ -244,7 +244,7 @@ export function stepSimulation(state) {
   const target = state.lift + (state.depth > 8 ? 3 : 1.2);
   state.rate = state.rate * 0.7 + target * 0.3;
   state.depth = Math.max(0, Math.min(20, state.depth + state.rate / 30));
-  state.air = Math.max(0, state.air - 0.35);
+  state.air = Math.max(0, state.air - 0.2);
 
   // Ears need clearing every 3 m going down.
   if (state.stage === 1 && state.depth - state.lastEq > 3.5 && !state.needEq) {
