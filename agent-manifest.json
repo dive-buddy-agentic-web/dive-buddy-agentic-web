@@ -1,0 +1,90 @@
+{
+  "brand": "DiveBuddy AI",
+  "networks": [
+    {
+      "name": "divebuddy",
+      "front_man": "dive_buddy",
+      "hocon": "./divebuddy.network.json",
+      "description": "Plans a scuba dive against the printed no-decompression limits, works out the weight a diver needs, walks the BWRAF buddy check and briefs the water.",
+      "tags": [
+        "agentified-website",
+        "scuba",
+        "safety"
+      ],
+      "sample_queries": [
+        "I want 18 m for 40 minutes on a single tank. Is that inside the no-decompression limit?",
+        "I did 24 m for 25 minutes this morning and waited an hour. What is left at 15 m?",
+        "How much weight should I use? I am 68 kg, in a 5 mm wetsuit, with an aluminium tank, in salt water.",
+        "Tick off R in BWRAF and tell me what it covers.",
+        "I am leading a drift dive tomorrow. What should the briefing cover?",
+        "Find me a buddy for Moalboal in two weeks. I am Open Water and plan about 18 m."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Agents that run on this page, and this page's own actions only. No other site is contacted."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "divebuddy",
+    "front_man": "dive_buddy",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0e4f5c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "divebuddy",
+        "front_man": "dive_buddy",
+        "aliases": [
+          "divebuddy",
+          "dive_buddy"
+        ],
+        "url": "divebuddy"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_dive_state",
+      "compute_dive_plan",
+      "add_planned_dive",
+      "remove_planned_dive",
+      "file_dive_plan",
+      "estimate_weight",
+      "set_checklist_item",
+      "get_briefing",
+      "get_buddy_board",
+      "find_buddies",
+      "post_buddy_request",
+      "delete_buddy_post"
+    ]
+  }
+}

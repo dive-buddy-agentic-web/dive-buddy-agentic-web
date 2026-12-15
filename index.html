@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="DiveBuddy AI plans a scuba dive against the printed no-decompression limits, checks your buddy and gear, and briefs the water before you get in. Three agents run in your browser.">
+    <title>DiveBuddy AI · Plan the dive, check the buddy, brief the water</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/app.js"></script>
+    <script type="module" src="js/local-rules.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header class="site-head">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">◠</span>
+        <span class="brand-text">DiveBuddy <em>AI</em></span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#plan">Plan</a>
+        <a href="#today">Today</a>
+        <a href="#buddy">Buddy check</a>
+        <a href="#briefing">Briefing</a>
+        <a href="#board">Find a buddy</a>
+        <a href="#assistant">Ask</a>
+      </nav>
+      <p class="head-note">Open agentic web · runs in your browser</p>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-heading">
+        <div class="hero-copy">
+          <p class="eyebrow">Scuba safety &amp; dive planning</p>
+          <h1 id="hero-heading">Plan the dive you will actually dive.</h1>
+          <p class="lede">Depth, bottom time and the dive before it, checked against the printed
+            no-decompression limits. Then the buddy check and the briefing, in the same place,
+            with three agents that read this page and do the sums for you.</p>
+          <p class="hero-actions">
+            <a class="button" href="#plan">Plan a dive</a>
+            <a class="button button-quiet" href="#assistant">Ask DiveBuddy</a>
+          </p>
+          <p class="hero-fine" id="hero-fine">A planning aid, not a dive computer. Nothing here is a booking
+            and nothing is sent anywhere except to the AI model you choose.</p>
+        </div>
+        <figure class="hero-figure">
+          <div id="hero-profile" class="hero-profile" aria-hidden="true"></div>
+          <figcaption id="hero-caption">Your last plan, as a profile.</figcaption>
+        </figure>
+      </section>
+
+      <section id="plan" class="section" aria-labelledby="plan-heading">
+        <div class="section-head">
+          <h2 id="plan-heading">Dive planner</h2>
+          <p>Enter the dive you have in mind. The planner shows the limit, what this dive leaves you,
+            the ascent to make and the air it needs. Add a first dive and it plans the second one after it.</p>
+        </div>
+
+        <div class="plan-layout">
+          <form id="plan-form" class="card form-card" novalidate>
+            <fieldset>
+              <legend>This dive</legend>
+              <div class="field-row">
+                <div class="field">
+                  <label for="plan-depth">Depth (m)</label>
+                  <input id="plan-depth" type="number" inputmode="numeric" min="5" max="40" step="1" value="18" required>
+                </div>
+                <div class="field">
+                  <label for="plan-time">Bottom time (min)</label>
+                  <input id="plan-time" type="number" inputmode="numeric" min="1" max="200" step="1" value="40" required>
+                </div>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Dive earlier today (optional)</legend>
+              <p class="field-note" id="previous-note">Leave blank for the first dive of the day. Fill all three
+                for a repetitive dive.</p>
+              <div class="field-row">
+                <div class="field">
+                  <label for="plan-first-depth">First dive depth (m)</label>
+                  <input id="plan-first-depth" type="number" inputmode="numeric" min="5" max="40" step="1" placeholder="24">
+                </div>
+                <div class="field">
+                  <label for="plan-first-time">First dive time (min)</label>
+                  <input id="plan-first-time" type="number" inputmode="numeric" min="1" max="200" step="1" placeholder="25">
+                </div>
+                <div class="field">
+                  <label for="plan-interval">Surface interval (min)</label>
+                  <input id="plan-interval" type="number" inputmode="numeric" min="10" max="1440" step="1" placeholder="60">
+                </div>
+              </div>
+            </fieldset>
+            <p id="plan-form-feedback" class="form-feedback" role="alert"></p>
+            <button type="submit">Build my plan</button>
+          </form>
+
+          <div class="card result-card" aria-live="polite">
+            <div id="plan-empty" class="result-empty">
+              <p class="result-empty-title">No plan yet</p>
+              <p>Fill in a depth and a bottom time, or ask the assistant for one in plain words.</p>
+            </div>
+            <div id="plan-result" class="result" hidden>
+              <p id="plan-status" class="status-pill"></p>
+              <p id="plan-headline" class="result-headline"></p>
+              <dl class="facts">
+                <div><dt>Printed limit at this depth</dt><dd id="plan-limit"></dd></div>
+                <div><dt>Residual nitrogen</dt><dd id="plan-rnt"></dd></div>
+                <div><dt>Bottom time left</dt><dd id="plan-left"></dd></div>
+                <div><dt>Ascent schedule</dt><dd id="plan-ascent"></dd></div>
+                <div><dt>Total runtime</dt><dd id="plan-runtime"></dd></div>
+                <div><dt>Air estimate</dt><dd id="plan-air"></dd></div>
+                <div><dt>Tissue loading</dt><dd id="plan-loading"></dd></div>
+                <div><dt>Flying after</dt><dd id="plan-nofly"></dd></div>
+              </dl>
+              <p id="plan-note" class="note"></p>
+              <ul id="plan-warnings" class="warnings"></ul>
+              <p class="result-actions">
+                <button id="plan-add" type="button" class="button-quiet">Add to today's plan</button>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <details class="reference" id="reference">
+          <summary>No-decompression limits this planner uses</summary>
+          <p id="reference-note"></p>
+          <table class="table" id="limit-table">
+            <thead><tr><th scope="col">Depth</th><th scope="col">No-decompression limit</th></tr></thead>
+            <tbody id="limit-rows"></tbody>
+          </table>
+          <p id="reference-method" class="note"></p>
+        </details>
+      </section>
+
+      <section id="today" class="section" aria-labelledby="today-heading">
+        <div class="section-head">
+          <h2 id="today-heading">Today's plan</h2>
+          <p>Dives in the order you will do them. Filing a plan locks it to a code you can read out on the boat;
+            filed plans cannot be edited on this page.</p>
+        </div>
+        <div class="today-layout">
+          <div class="card">
+            <h3 class="card-title">Dives</h3>
+            <p id="plan-version" class="note"></p>
+            <ul id="today-dives" class="dive-list"></ul>
+            <p id="today-empty" class="result-empty">Nothing planned yet. Build a plan above and add it here.</p>
+            <p id="plan-feedback" class="form-feedback" role="alert"></p>
+          </div>
+          <form id="file-form" class="card form-card" novalidate>
+            <h3 class="card-title">File this plan</h3>
+            <div class="field">
+              <label for="file-name">Your name</label>
+              <input id="file-name" maxlength="60" autocomplete="name" placeholder="Jun" required>
+            </div>
+            <div class="field">
+              <label for="file-buddy">Buddy's name (optional)</label>
+              <input id="file-buddy" maxlength="60" placeholder="Mira">
+            </div>
+            <div class="field">
+              <label for="file-notes">Notes (optional)</label>
+              <textarea id="file-notes" rows="2" maxlength="300" placeholder="Boat at 9, back by noon"></textarea>
+            </div>
+            <p class="field-note">The name and notes stay in this page. They are never sent to another site.</p>
+            <p id="file-feedback" class="form-feedback" role="alert"></p>
+            <button type="submit">File the plan</button>
+          </form>
+        </div>
+        <div class="card filed-card">
+          <h3 class="card-title">Filed plans</h3>
+          <ul id="filed-plans" class="filed-list"></ul>
+          <p id="filed-empty" class="result-empty">No filed plan yet.</p>
+        </div>
+      </section>
+
+      <section id="buddy" class="section" aria-labelledby="buddy-heading">
+        <div class="section-head">
+          <h2 id="buddy-heading">Buddy check</h2>
+          <p>The BWRAF check, in the order to do it, with the boxes the assistant can tick for you.
+            Then the weight you need, as a starting point for the buoyancy check.</p>
+        </div>
+        <div class="buddy-layout">
+          <div class="card">
+            <div class="check-head">
+              <h3 class="card-title">BWRAF before every dive</h3>
+              <p id="checklist-count" class="check-count">0 of 5 done</p>
+            </div>
+            <ul id="checklist" class="checklist"></ul>
+            <p id="checklist-feedback" class="form-feedback" role="alert"></p>
+          </div>
+          <form id="weight-form" class="card form-card" novalidate>
+            <h3 class="card-title">Weight estimate</h3>
+            <div class="field">
+              <label for="weight-body">Your body weight (kg)</label>
+              <input id="weight-body" type="number" inputmode="numeric" min="30" max="200" step="1" value="68" required>
+            </div>
+            <div class="field">
+              <label for="weight-suit">Exposure suit</label>
+              <select id="weight-suit">
+                <option value="swimsuit">Swimsuit or rash vest</option>
+                <option value="shorty3">3 mm shorty</option>
+                <option value="full3">3 mm full suit</option>
+                <option value="full5" selected>5 mm full suit</option>
+                <option value="full7">7 mm full suit</option>
+                <option value="drysuit">Drysuit</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="weight-water">Water</label>
+                <select id="weight-water">
+                  <option value="salt" selected>Salt</option>
+                  <option value="fresh">Fresh</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="weight-tank">Tank</label>
+                <select id="weight-tank">
+                  <option value="aluminium" selected>Aluminium</option>
+                  <option value="steel">Steel</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="weight-exp">Experience</label>
+              <select id="weight-exp">
+                <option value="new" selected>New diver</option>
+                <option value="steady">Settling in</option>
+                <option value="experienced">Experienced</option>
+              </select>
+            </div>
+            <p id="weight-feedback" class="form-feedback" role="alert"></p>
+            <button type="submit">Estimate my weight</button>
+            <p id="weight-result" class="weight-result" role="status"></p>
+            <ul id="weight-notes" class="notes-list"></ul>
+          </form>
+        </div>
+      </section>
+
+      <section id="briefing" class="section" aria-labelledby="briefing-heading">
+        <div class="section-head">
+          <h2 id="briefing-heading">Briefing</h2>
+          <p>Pick the kind of dive. The briefing covers what that dive demands, the hand signals, and what to do
+            with no air. It knows the type of dive, not today's sea.</p>
+        </div>
+        <div id="dive-types" class="type-grid" role="group" aria-label="Dive type"></div>
+        <div class="card briefing-card">
+          <h3 id="briefing-title" class="card-title"></h3>
+          <p id="briefing-summary"></p>
+          <div class="briefing-columns">
+            <div>
+              <h4 class="mini-title">What can go wrong</h4>
+              <ul id="briefing-hazards" class="notes-list"></ul>
+            </div>
+            <div>
+              <h4 class="mini-title">What the plan must cover</h4>
+              <ul id="briefing-checks" class="notes-list"></ul>
+            </div>
+          </div>
+          <p id="briefing-signal" class="note"></p>
+        </div>
+        <div class="briefing-layout">
+          <details class="card details-card" id="signals-card">
+            <summary><span class="mini-title">Hand signals</span> <span class="details-hint">14 to agree before entry</span></summary>
+            <table class="table" id="signal-table">
+              <thead><tr><th scope="col">Signal</th><th scope="col">How</th><th scope="col">When</th></tr></thead>
+              <tbody id="signal-rows"></tbody>
+            </table>
+          </details>
+          <details class="card details-card" id="esa-card">
+            <summary><span class="mini-title">No air: emergency swimming ascent</span> <span class="details-hint">last resort</span></summary>
+            <ol id="esa-steps" class="steps-list"></ol>
+            <p class="note">Practise this with an instructor in a pool before you need it. And if your buddy is
+              within reach, take their octopus: that is the better answer every time.</p>
+          </details>
+        </div>
+      </section>
+
+      <section id="board" class="section" aria-labelledby="board-heading">
+        <div class="section-head">
+          <h2 id="board-heading">Find a buddy</h2>
+          <p>A board of buddy requests by dive point, date and certification level. Post your own, and the
+            assistant matches the posts that fit your day.</p>
+          <p class="board-caution" id="board-caution"></p>
+        </div>
+
+        <div class="board-layout">
+          <form id="board-filter-form" class="card form-card" novalidate>
+            <h3 class="card-title">Match me</h3>
+            <div class="field">
+              <label for="filter-point">Dive point</label>
+              <select id="filter-point"></select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="filter-date">Date (optional)</label>
+                <input id="filter-date" type="date">
+              </div>
+              <div class="field">
+                <label for="filter-level">Your level</label>
+                <select id="filter-level">
+                  <option value="">Any</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="filter-depth">Deepest dive planned (m, optional)</label>
+              <input id="filter-depth" type="number" inputmode="numeric" min="5" max="40" step="1" placeholder="24">
+            </div>
+            <button type="submit">Show matches</button>
+            <p id="match-note" class="note match-note"></p>
+            <ul id="match-results" class="match-list"></ul>
+          </form>
+
+          <form id="board-post-form" class="card form-card" novalidate>
+            <h3 class="card-title">Post a buddy request</h3>
+            <div class="field">
+              <label for="board-point">Dive point</label>
+              <select id="board-point"></select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="board-date">Date</label>
+                <input id="board-date" type="date" required>
+              </div>
+              <div class="field">
+                <label for="board-level">Level you need</label>
+                <select id="board-level"></select>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="board-depth">Depth you plan (m)</label>
+                <input id="board-depth" type="number" inputmode="numeric" min="5" max="40" step="1" value="18">
+              </div>
+              <div class="field">
+                <label for="board-name">Your name (optional)</label>
+                <input id="board-name" maxlength="40" placeholder="Jenn">
+              </div>
+            </div>
+            <div class="field">
+              <label for="board-note">What the day looks like</label>
+              <textarea id="board-note" rows="3" maxlength="280" placeholder="Two morning boat dives, back by two. I have a spare 5 mm if you need one." required></textarea>
+            </div>
+            <p id="board-feedback" class="form-feedback" role="alert"></p>
+            <button type="submit">Post it</button>
+            <p class="field-note" id="board-post-note">Kept in this browser. There is no server yet, so a post here is
+              for you and the assistant, not for other divers.</p>
+          </form>
+        </div>
+
+        <div class="card board-card">
+          <div class="check-head">
+            <h3 class="card-title">On the board</h3>
+            <p id="board-count" class="check-count"></p>
+          </div>
+          <ul id="board-posts" class="post-list"></ul>
+        </div>
+        <details class="card details-card" id="board-points-card">
+          <summary><span class="mini-title">Dive points on this board</span> <span class="details-hint">6 points</span></summary>
+          <ul id="board-points" class="notes-list points-list"></ul>
+        </details>
+      </section>
+
+      <section id="assistant" class="section assistant" aria-labelledby="assistant-heading">
+        <div class="section-head">
+          <h2 id="assistant-heading">Ask DiveBuddy</h2>
+          <p>A network of four agents — the dive planner, the gear buddy, the safety briefer and the buddy
+            matcher — runs in this browser. They read this page through its own actions and do the work with the
+            same code the forms use; they cannot invent a limit or a buddy.</p>
+        </div>
+
+        <div class="card local-card" id="local-mode">
+          <div class="local-head">
+            <h3 class="card-title">Local rule mode</h3>
+            <p class="badge">No API key needed</p>
+          </div>
+          <p class="local-note">Every check on this site also runs without an AI model. Local rule mode reads your
+            question with a small set of rules and answers from the same functions the agents use. It understands
+            numbers and the words below, and it does not chat.</p>
+          <form id="local-form" class="local-form" novalidate>
+            <label class="visually-hidden" for="local-input">Ask a question in local rule mode</label>
+            <input id="local-input" maxlength="200" placeholder="18 m for 40 minutes — is that inside the limit?">
+            <button type="submit">Ask</button>
+          </form>
+          <div id="local-examples" class="chips"></div>
+          <div id="local-log" class="local-log" role="log" aria-live="polite"></div>
+        </div>
+
+        <div class="card agent-card">
+          <h3 class="card-title">The agent network</h3>
+          <p class="assistant-note">Your messages and the page data the agents read go to the LLM provider you choose
+            in ⚙ AI model settings. You confirm anything that cannot be undone — filing a plan — before it happens.
+            The key stays in this browser.</p>
+          <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could
+            not load. You can still use the page, and local rule mode, directly.</p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div class="assistant-panels">
+              <div data-ns-slot="chat"></div>
+              <div data-ns-slot="agents"></div>
+            </div>
+            <details class="assistant-settings">
+              <summary>⚙ AI model settings</summary>
+              <div data-ns-slot="settings"></div>
+            </details>
+          </div>
+          <div id="sample-queries" class="chips"></div>
+        </div>
+      </section>
+
+      <section id="about" class="section about" aria-labelledby="about-heading">
+        <h2 id="about-heading">How this works</h2>
+        <div class="about-columns">
+          <div>
+            <h3 class="mini-title">The rules it plans to</h3>
+            <ul id="facts-limits" class="notes-list"></ul>
+            <p id="disclaimer" class="note"></p>
+          </div>
+          <div>
+            <h3 class="mini-title">What it does not do</h3>
+            <ul id="facts-cannot" class="notes-list"></ul>
+            <p id="facts-emergency" class="note"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-foot">
+      <p id="foot-line">DiveBuddy AI · an open agentic website · <a href="https://github.com/cognizant-ai-labs/agentic-web">the specification</a></p>
+      <p id="foot-method" class="note"></p>
+      <p id="status" class="visually-hidden" role="status" aria-live="polite"></p>
+    </footer>
+  </body>
+</html>
