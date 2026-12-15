@@ -16,6 +16,7 @@ const EXAMPLES = [
   'weight for 68 kg, 5 mm, aluminium, salt',
   'BWRAF',
   'drift dive briefing',
+  'practice scores',
 ];
 
 /**
@@ -50,6 +51,9 @@ export class LocalRules {
     if (briefing) {
       return briefing;
     }
+    if (/\bpractice|\bdrills?\b|my scores?\b/.test(lower)) {
+      return LocalRules.practiceAnswer(page);
+    }
     if (/\bfile|brief the boat|hand over\b/.test(lower)) {
       return {
         agent: 'Dive planner agent',
@@ -62,6 +66,26 @@ export class LocalRules {
       };
     }
     return LocalRules.help();
+  }
+
+  /**
+   * Answer with the practice arena's scores, which are the page's own numbers.
+   *
+   * :param page: The page object.
+   * :return: The answer.
+   */
+  static practiceAnswer(page) {
+    const report = page.practiceReport();
+    return {
+      agent: 'Safety briefer agent',
+      title: `Practice: ${report.total} of ${report.outOf}`,
+      tone: report.allPassed ? 'good' : 'note',
+      lines: [
+        ...report.courses.map((course) => `${course.name}: ${course.score ? `${course.score} points` : 'not run yet'}${course.passed ? ' · passed' : ''}`),
+        'The four drills are in the Practice arena above: buddy check, buoyancy, emergency and hand signals. 70 points passes each.',
+        'The scores stay in this browser, and a drill is not a certification.',
+      ],
+    };
   }
 
   /**

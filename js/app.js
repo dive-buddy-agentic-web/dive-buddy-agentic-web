@@ -6,7 +6,8 @@
 
 import { planDive, planFromArgs, estimateWeight, formatMinutes, NDL_TABLE, RULES } from './dive-model.js';
 import { BWRAF, DIVE_TYPES, ESA_STEPS, LIMIT_ROWS, METHOD_NOTES, SITE_FACTS, SIGNALS } from './reference.js';
-import { LEVELS, POINTS, checkPost, dayFromToday, examplePosts, levelById, matchBuddies, pointById, readableDate } from './buddy-board.js';
+import { AGE_GROUPS, LEVELS, PACES, POINTS, ageGroupById, checkPost, dayFromToday, examplePosts, levelById, levelLabel, matchBuddies, paceById, pointById, readableDate } from './buddy-board.js';
+import { Practice } from './practice.js';
 
 /** The dive a plan is built from, as a visitor types it. */
 const PLAN_DEFAULTS = { depthM: 18, bottomMin: 40, intervalMin: 60 };
@@ -70,7 +71,7 @@ export class DiveBuddyPage {
     // The visitor's own buddy posts. The examples ship with the page; these persist in
     // this browser only, because the site has no server.
     this.ownPosts = DiveBuddyPage.loadPosts();
-    this.filters = { point: POINTS[0].id, date: '', level: '' };
+    this.filters = { point: POINTS[0].id, date: '', level: '', solo: false, ageGroup: 'any', pace: 'any' };
     this.matches = null;
   }
 
@@ -81,6 +82,7 @@ export class DiveBuddyPage {
     this.renderStatic();
     this.renderAll();
     this.wire();
+    Practice.mount();
     // Draw an example in the hero until the visitor builds one of their own.
     const example = planDive({ depthM: 18, bottomMin: 40 });
     if (example.ok) {
@@ -160,11 +162,18 @@ export class DiveBuddyPage {
     const pointOptions = POINTS.map((point) => `<option value="${point.id}">${escapeHtml(point.name)}</option>`).join('');
     this.setHtml('filter-point', pointOptions);
     this.setHtml('board-point', pointOptions);
-    this.setHtml('board-level', LEVELS.map((level) => `<option value="${level.id}">${escapeHtml(level.name)}</option>`).join(''));
-    this.setHtml('filter-level', `<option value="">Any</option>${LEVELS.map((level) => `<option value="${level.id}">${escapeHtml(level.name)}</option>`).join('')}`);
-    this.setText('board-caution', 'The posts marked example ship with this page: they are not real divers. Everything on the board is kept in this browser, and there is no server behind it yet, so nothing here reaches another diver. What works today is the matching, and the request you would post.');
+    const levelOptions = LEVELS.map((level) => `<option value="${level.id}">${escapeHtml(levelLabel(level))}</option>`).join('');
+    this.setHtml('board-level', levelOptions);
+    this.setHtml('filter-level', `<option value="">Any</option>${levelOptions}`);
+    const ageOptions = AGE_GROUPS.map((group) => `<option value="${group.id}">${escapeHtml(group.name)}</option>`).join('');
+    this.setHtml('filter-age', ageOptions);
+    this.setHtml('board-age', ageOptions);
+    const paceOptions = PACES.map((pace) => `<option value="${pace.id}">${escapeHtml(pace.name)}</option>`).join('');
+    this.setHtml('filter-pace', paceOptions);
+    this.setHtml('board-pace', paceOptions);
+    this.setText('board-caution', 'Example posts ship with this page and are not real divers. Everything stays in this browser: there is no server, so nothing here reaches another diver yet.');
     this.setHtml('board-points', POINTS.map((point) => `<li><strong>${escapeHtml(point.name)}</strong> · ${escapeHtml(point.country)} · ${escapeHtml(point.access)} · ${point.depthMinM}–${point.depthMaxM} m<em>${escapeHtml(point.note)}</em></li>`).join(''));
-    this.setHtml('sample-queries', ['18 m for 40 minutes on a single tank: is that inside the limit?', 'After 24 m for 25 min this morning, what is left at 15 m after an hour?', 'How much weight for 68 kg, 5 mm wetsuit, aluminium tank, salt water?', 'Tick off R in BWRAF and tell me what it covers.', 'I am leading a drift dive tomorrow. What should the briefing cover?', 'Find me a buddy for Moalboal in two weeks. I am Open Water and plan about 18 m.'].map((query) => `<li>${escapeHtml(query)}</li>`).join(''));
+    this.setHtml('sample-queries', ['18 m for 40 minutes on a single tank: is that inside the limit?', 'After 24 m for 25 min this morning, what is left at 15 m after an hour?', 'How much weight for 68 kg, 5 mm wetsuit, aluminium tank, salt water?', 'Tick off R in BWRAF and tell me what it covers.', 'I am leading a drift dive tomorrow. What should the briefing cover?', 'Find me a buddy for Moalboal in two weeks. I am Open Water and plan about 18 m.', 'Find a solo buddy for Moalboal, 30s, relaxed pace. I am Advanced.', 'How am I doing on the practice drills?'].map((query) => `<li>${escapeHtml(query)}</li>`).join(''));
   }
 
   /**
@@ -897,7 +906,9 @@ export class DiveBuddyPage {
     return {
       today: date,
       points: POINTS.map((point) => ({ id: point.id, name: point.name, country: point.country, access: point.access, depthMinM: point.depthMinM, depthMaxM: point.depthMaxM, note: point.note })),
-      levels: LEVELS.map((level) => ({ id: level.id, name: level.name })),
+      levels: LEVELS.map((level) => ({ id: level.id, name: level.name, label: levelLabel(level), rank: level.rank })),
+      ageGroups: AGE_GROUPS.map((group) => ({ id: group.id, name: group.name })),
+      paces: PACES.map((pace) => ({ id: pace.id, name: pace.name })),
       filters: { ...this.filters },
       posts: this.boardPosts().map((post) => DiveBuddyPage.publicPost(post)),
       ownPosts: this.ownPosts.length,
@@ -915,6 +926,7 @@ export class DiveBuddyPage {
   static publicPost(post) {
     const point = pointById(post.point);
     const level = levelById(post.level);
+    const pace = paceById(post.pace || 'any');
     return {
       id: post.id,
       name: post.name,
@@ -924,10 +936,38 @@ export class DiveBuddyPage {
       dateReadable: readableDate(post.date),
       level: post.level,
       levelName: level ? level.name : post.level,
+      levelLabel: levelLabel(level),
+      solo: Boolean(post.solo),
+      ageGroup: post.ageGroup || 'any',
+      pace: post.pace || 'any',
+      paceName: pace ? pace.name : (post.pace || 'any'),
       planDepthM: post.planDepthM,
       note: post.note,
       own: Boolean(post.own),
     };
+  }
+
+  /**
+   * Draw a post's tags: solo, age group, pace and level, as small pills.
+   *
+   * :param data: The post, from publicPost() or a match.
+   * :return: The pills as HTML, already escaped.
+   */
+  static tags(data) {
+    const tags = [];
+    if (data.solo) {
+      tags.push('<span class="tag tag-solo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.4" fill="currentColor"/><path d="M4.8 20c.4-4.2 3.4-6.6 7.2-6.6S18.8 15.8 19.2 20z" fill="currentColor"/></svg>Solo</span>');
+    }
+    if (data.ageGroup && data.ageGroup !== 'any') {
+      tags.push(`<span class="tag tag-age">${escapeHtml(data.ageGroup)}</span>`);
+    }
+    if (data.pace && data.pace !== 'any' && data.paceName) {
+      tags.push(`<span class="tag tag-pace">${escapeHtml(data.paceName)}</span>`);
+    }
+    if (data.levelLabel) {
+      tags.push(`<span class="tag tag-level">${escapeHtml(data.levelLabel)}</span>`);
+    }
+    return tags.join('');
   }
 
   /**
@@ -942,7 +982,13 @@ export class DiveBuddyPage {
       return { ok: false, field: 'point', reason: `"${asked.point}" is not a point on this board.`, points: POINTS.map((point) => point.id) };
     }
     if (asked.level && !levelById(asked.level)) {
-      return { ok: false, field: 'level', reason: `"${asked.level}" is not a level here. The levels are open_water, advanced and rescue.` };
+      return { ok: false, field: 'level', reason: `"${asked.level}" is not a level here. The levels are ${LEVELS.map((level) => level.id).join(', ')}.` };
+    }
+    if (asked.ageGroup && asked.ageGroup !== 'any' && !ageGroupById(asked.ageGroup)) {
+      return { ok: false, field: 'ageGroup', reason: `"${asked.ageGroup}" is not an age group here. The groups are ${AGE_GROUPS.map((group) => group.id).join(', ')}.` };
+    }
+    if (asked.pace && asked.pace !== 'any' && !paceById(asked.pace)) {
+      return { ok: false, field: 'pace', reason: `"${asked.pace}" is not a dive pace here. The paces are ${PACES.map((pace) => pace.id).join(', ')}.` };
     }
     if (asked.date && !/^\d{4}-\d{2}-\d{2}$/.test(String(asked.date))) {
       return { ok: false, field: 'date', reason: 'Give the date as YYYY-MM-DD.' };
@@ -971,6 +1017,9 @@ export class DiveBuddyPage {
       point: args.point,
       date: args.date,
       level: args.level,
+      solo: Boolean(args.solo),
+      ageGroup: args.ageGroup || 'any',
+      pace: args.pace || 'any',
       planDepthM: Number(args.planDepthM),
       note: String(args.note).trim(),
       own: true,
@@ -1017,6 +1066,9 @@ export class DiveBuddyPage {
       point: this.el('board-point').value,
       date: this.el('board-date').value,
       level: this.el('board-level').value,
+      solo: Boolean(this.el('board-solo')?.checked),
+      ageGroup: this.el('board-age')?.value || 'any',
+      pace: this.el('board-pace')?.value || 'any',
       planDepthM: readNumber(this.el('board-depth').value),
       note: this.el('board-note').value,
     });
@@ -1032,9 +1084,19 @@ export class DiveBuddyPage {
       point: this.el('filter-point').value,
       date: this.el('filter-date').value || undefined,
       level: this.el('filter-level').value || undefined,
+      solo: Boolean(this.el('filter-solo')?.checked) || undefined,
+      ageGroup: this.el('filter-age')?.value || 'any',
+      pace: this.el('filter-pace')?.value || 'any',
       maxDepthM: readNumber(this.el('filter-depth').value) ?? undefined,
     };
-    this.filters = { point: query.point, date: query.date || '', level: query.level || '' };
+    this.filters = {
+      point: query.point,
+      date: query.date || '',
+      level: query.level || '',
+      solo: Boolean(query.solo),
+      ageGroup: query.ageGroup,
+      pace: query.pace,
+    };
     const result = this.findBuddies(query);
     this.matches = result;
     this.renderMatches();
@@ -1053,7 +1115,8 @@ export class DiveBuddyPage {
           <span class="post-name">${escapeHtml(data.name)}${data.own ? ' · yours' : ' · example'}</span>
           <span class="post-date">${escapeHtml(data.dateReadable)}</span>
         </div>
-        <p class="post-line"><strong>${escapeHtml(data.pointName)}</strong> · ${escapeHtml(data.levelName)} · about ${data.planDepthM} m</p>
+        <p class="post-line"><strong>${escapeHtml(data.pointName)}</strong> · about ${data.planDepthM} m</p>
+        <p class="post-tags">${DiveBuddyPage.tags(data)}</p>
         <p class="post-note">${escapeHtml(data.note)}</p>
         ${data.own ? `<button type="button" class="link-button" data-delete="${escapeHtml(data.id)}">Remove my post</button>` : ''}
       </li>`;
@@ -1074,11 +1137,31 @@ export class DiveBuddyPage {
     }
     this.setHtml('match-results', result.matches.map((match) => `<li class="match">
       <div class="match-head"><span class="match-name">${escapeHtml(match.name)}</span><span class="match-score">${match.score} points of fit</span></div>
-      <p class="post-line"><strong>${escapeHtml(match.pointName)}</strong> · ${escapeHtml(match.dateReadable)} · ${escapeHtml(match.levelName)} · about ${match.planDepthM} m</p>
+      <p class="post-line"><strong>${escapeHtml(match.pointName)}</strong> · ${escapeHtml(match.dateReadable)} · about ${match.planDepthM} m</p>
+      <p class="post-tags">${DiveBuddyPage.tags(match)}</p>
       <p class="post-note">${escapeHtml(match.note)}</p>
       <p class="match-why">${match.reasons.map((reason) => escapeHtml(reason)).join(' · ')}</p>
     </li>`).join(''));
     this.setText('match-note', result.note);
+  }
+
+  /**
+   * Give the practice arena's scores, as the safety briefer reads them.
+   *
+   * :return: The practice report.
+   */
+  practiceReport() {
+    return Practice.report();
+  }
+
+  /**
+   * Open one of the practice drills on the page.
+   *
+   * :param id: The drill's id, from DRILLS.
+   * :return: {ok: true, drill, report} or {ok: false, reason}.
+   */
+  openPractice(id) {
+    return Practice.open(id);
   }
 
   /**
@@ -1111,6 +1194,7 @@ export class DiveBuddyPage {
       lastWeight: this.lastWeight ? { kilograms: this.lastWeight.kilograms, pounds: this.lastWeight.pounds, breakdownText: this.lastWeight.breakdownText, input: this.lastWeight.input } : null,
       briefingType: this.briefingType,
       diveTypes: DIVE_TYPES.map((type) => ({ id: type.id, name: type.name })),
+      practice: Practice.report(),
       facts: SITE_FACTS,
       methodNotes: METHOD_NOTES,
     };

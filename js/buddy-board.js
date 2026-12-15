@@ -4,11 +4,35 @@
 // No page here, so the same code answers the page's own filters and the assistant's
 // questions. Nothing is sent anywhere: the board lives in this browser.
 
-/** Certification levels, lowest first. */
+/** Certification levels, lowest first. "short" is the abbreviation on the card. */
 export const LEVELS = [
-  { id: 'open_water', name: 'Open Water', rank: 1 },
-  { id: 'advanced', name: 'Advanced', rank: 2 },
-  { id: 'rescue', name: 'Rescue', rank: 3 },
+  { id: 'open_water', name: 'Open Water', short: 'OWD', rank: 1 },
+  { id: 'advanced', name: 'Advanced', short: 'AOWD', rank: 2 },
+  { id: 'rescue', name: 'Rescue', short: 'Rescue', rank: 3 },
+  { id: 'divemaster', name: 'Divemaster+', short: 'DM+', rank: 4 },
+];
+
+/**
+ * Age groups on the board. "any" is both a filter that does not narrow and a post that
+ * welcomes any age, so the same five values serve the filter and the post form.
+ */
+export const AGE_GROUPS = [
+  { id: 'any', name: 'Any age' },
+  { id: '20s', name: '20s' },
+  { id: '30s', name: '30s' },
+  { id: '40s', name: '40s' },
+  { id: '50s+', name: '50s+' },
+];
+
+/**
+ * Dive pace and style on the board. "any" works as a filter and as a post, as for the
+ * age groups.
+ */
+export const PACES = [
+  { id: 'any', name: 'Any pace' },
+  { id: 'relaxed', name: 'Relaxed / Photo' },
+  { id: 'balanced', name: 'Balanced' },
+  { id: 'drift', name: 'Deep / Drift' },
 ];
 
 /**
@@ -115,6 +139,9 @@ export function examplePosts() {
       date: dayFromToday(6),
       level: 'advanced',
       planDepthM: 24,
+      solo: true,
+      ageGroup: '30s',
+      pace: 'drift',
       note: 'Two boat dives on the outside of Munseom, morning boat. Looking for one more diver so the boat goes out.',
       own: false,
     },
@@ -125,6 +152,9 @@ export function examplePosts() {
       date: dayFromToday(12),
       level: 'open_water',
       planDepthM: 18,
+      solo: false,
+      ageGroup: '20s',
+      pace: 'relaxed',
       note: 'First trip to Moalboal. House reef in the morning and the sardine ball in the afternoon. Happy to go slow.',
       own: false,
     },
@@ -135,6 +165,9 @@ export function examplePosts() {
       date: dayFromToday(19),
       level: 'rescue',
       planDepthM: 28,
+      solo: true,
+      ageGroup: '40s',
+      pace: 'drift',
       note: 'Kerama boat day, three dives, drift on the second one. Buddy must be comfortable in current.',
       own: false,
     },
@@ -145,6 +178,9 @@ export function examplePosts() {
       date: dayFromToday(8),
       level: 'advanced',
       planDepthM: 20,
+      solo: false,
+      ageGroup: '30s',
+      pace: 'balanced',
       note: 'Weekend of shore dives in Goseong. I have a car and spare tanks. Cold water, so bring the 7 mm.',
       own: false,
     },
@@ -155,6 +191,9 @@ export function examplePosts() {
       date: dayFromToday(26),
       level: 'open_water',
       planDepthM: 14,
+      solo: true,
+      ageGroup: '50s+',
+      pace: 'relaxed',
       note: 'Macro photography weekend. Two dives a day, long bottom times, shallow. No rush.',
       own: false,
     },
@@ -182,6 +221,39 @@ export function levelById(id) {
 }
 
 /**
+ * Find one age group by its id.
+ *
+ * :param id: The group's id.
+ * :return: The group, or null.
+ */
+export function ageGroupById(id) {
+  return AGE_GROUPS.find((group) => group.id === id) || null;
+}
+
+/**
+ * Find one dive pace by its id.
+ *
+ * :param id: The pace's id.
+ * :return: The pace, or null.
+ */
+export function paceById(id) {
+  return PACES.find((pace) => pace.id === id) || null;
+}
+
+/**
+ * Name a level for a line of text, with its abbreviation: "Advanced (AOWD)".
+ *
+ * :param level: The level.
+ * :return: The name, or an empty string.
+ */
+export function levelLabel(level) {
+  if (!level) {
+    return '';
+  }
+  return level.short && level.short !== level.name ? `${level.name} (${level.short})` : level.name;
+}
+
+/**
  * Say how far apart two dates are, in whole days.
  *
  * :param first: A date as YYYY-MM-DD.
@@ -200,7 +272,7 @@ export function daysBetween(first, second) {
 /**
  * Check a request to post on the board, before anything is written.
  *
- * :param args: point, date, level, planDepthM and note.
+ * :param args: point, date, level, planDepthM, note, and optional solo, ageGroup and pace.
  * :param todayIso: Today's date, so a date in the past is refused.
  * :return: {ok: true} or {ok: false, field, reason}.
  */
@@ -215,7 +287,16 @@ export function checkPost(args, todayIso) {
     return { ok: false, field: 'date', reason: `${readableDate(args.date)} is in the past. A buddy post is for a dive ahead of you.` };
   }
   if (!levelById(args.level)) {
-    return { ok: false, field: 'level', reason: `"${args.level}" is not a level here. The levels are open_water, advanced and rescue.` };
+    return { ok: false, field: 'level', reason: `"${args.level}" is not a level here. The levels are ${LEVELS.map((level) => level.id).join(', ')}.` };
+  }
+  if (args.ageGroup !== undefined && args.ageGroup !== null && !ageGroupById(args.ageGroup)) {
+    return { ok: false, field: 'ageGroup', reason: `"${args.ageGroup}" is not an age group here. The groups are ${AGE_GROUPS.map((group) => group.id).join(', ')}.` };
+  }
+  if (args.pace !== undefined && args.pace !== null && !paceById(args.pace)) {
+    return { ok: false, field: 'pace', reason: `"${args.pace}" is not a dive pace here. The paces are ${PACES.map((pace) => pace.id).join(', ')}.` };
+  }
+  if (args.solo !== undefined && args.solo !== null && typeof args.solo !== 'boolean') {
+    return { ok: false, field: 'solo', reason: 'Solo diver is true or false.' };
   }
   const depth = Number(args.planDepthM);
   if (!Number.isFinite(depth) || depth < 5 || depth > 40) {
@@ -234,8 +315,14 @@ export function checkPost(args, todayIso) {
 /**
  * Score one post against what a diver is looking for.
  *
+ * The point, the date window, the certification level, a solo-diver filter, an age group
+ * and a dive pace are gates: a post that fails one is not offered at all. A post that asks
+ * for no particular age or pace stays open to any. The planned depth only scores, because
+ * a shallower day is still a day a diver can join.
+ *
  * :param post: The post.
- * :param query: point, date, level and maxDepthM, any of which may be left out.
+ * :param query: point, date, level, solo, ageGroup, pace and maxDepthM, any of which may
+ *   be left out.
  * :param todayIso: Today's date, so a post in the past is skipped.
  * :return: {score, reasons} for a post the diver could join, or null.
  */
@@ -280,6 +367,44 @@ export function scorePost(post, query, todayIso) {
       reasons.push(`You are ${mine.name}, they ask for ${theirs.name}`);
     }
   }
+  // A solo-diver filter shows solo posts only; the badge still scores a solo post when
+  // the filter is off, so a solo diver looking for company comes up first.
+  if (query.solo) {
+    if (!post.solo) {
+      return null;
+    }
+    score += 8;
+    reasons.push('Solo diver');
+  } else if (post.solo) {
+    score += 4;
+    reasons.push('Solo diver');
+  }
+  const age = query.ageGroup && query.ageGroup !== 'any' ? query.ageGroup : null;
+  if (age) {
+    const theirAge = post.ageGroup || 'any';
+    if (theirAge === age) {
+      score += 18;
+      reasons.push(`Age group: ${age}`);
+    } else if (theirAge === 'any') {
+      score += 6;
+      reasons.push('Any age welcome');
+    } else {
+      return null;
+    }
+  }
+  const pace = query.pace && query.pace !== 'any' ? query.pace : null;
+  if (pace) {
+    const theirPace = post.pace || 'any';
+    if (theirPace === pace) {
+      score += 18;
+      reasons.push(`Pace: ${paceById(pace)?.name || pace}`);
+    } else if (theirPace === 'any') {
+      score += 6;
+      reasons.push('Any pace welcome');
+    } else {
+      return null;
+    }
+  }
   if (query.maxDepthM) {
     // The post's own plan is the day a buddy would join, so that is the depth it covers.
     const pointDepth = pointById(post.point);
@@ -298,7 +423,8 @@ export function scorePost(post, query, todayIso) {
  * Rank the posts a diver could join.
  *
  * :param posts: Every post on the board, examples and the visitor's own.
- * :param query: point, date, level and maxDepthM, any of which may be left out.
+ * :param query: point, date, level, solo, ageGroup, pace and maxDepthM, any of which may
+ *   be left out.
  * :param todayIso: Today's date.
  * :return: {ok: true, matches, considered, note} with the best first.
  */
@@ -311,6 +437,7 @@ export function matchBuddies(posts, query, todayIso) {
     }
     const point = pointById(post.point);
     const level = levelById(post.level);
+    const pace = paceById(post.pace || 'any');
     matches.push({
       id: post.id,
       name: post.name,
@@ -320,6 +447,11 @@ export function matchBuddies(posts, query, todayIso) {
       dateReadable: readableDate(post.date),
       level: post.level,
       levelName: level ? level.name : post.level,
+      levelLabel: levelLabel(level),
+      solo: Boolean(post.solo),
+      ageGroup: post.ageGroup || 'any',
+      pace: post.pace || 'any',
+      paceName: pace ? pace.name : (post.pace || 'any'),
       planDepthM: post.planDepthM,
       note: post.note,
       score: scored.score,
@@ -330,6 +462,6 @@ export function matchBuddies(posts, query, todayIso) {
   matches.sort((first, second) => second.score - first.score || first.date.localeCompare(second.date));
   const note = matches.length
     ? `${matches.length} post${matches.length === 1 ? '' : 's'} fit what you asked for. The board is kept in this browser: the posts ship with the page or are yours, and no one else sees them yet.`
-    : 'No post on the board fits that yet. Try another date within ten days, another point, or post your own request so the next diving assistant has something to match.';
+    : 'No post on the board fits that yet. Try another date within ten days, another point, age group or pace, or post your own request so the next diving assistant has something to match.';
   return { ok: true, matches: matches, considered: posts.length, note: note };
 }

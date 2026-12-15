@@ -9,7 +9,8 @@
 // same URL index.html loads it from, so both use the same page state.
 import { App } from './js/app.js';
 import { DIVE_TYPES } from './js/reference.js';
-import { LEVELS, POINTS } from './js/buddy-board.js';
+import { AGE_GROUPS, LEVELS, PACES, POINTS } from './js/buddy-board.js';
+import { DRILLS } from './js/practice.js';
 
 /** The dive types the briefing covers, as the ids the tool takes. */
 const DIVE_TYPE_IDS = DIVE_TYPES.map((type) => type.id);
@@ -19,6 +20,13 @@ const POINT_IDS = POINTS.map((point) => point.id);
 
 /** The certification levels, as the board tool takes them. */
 const LEVEL_IDS = LEVELS.map((level) => level.id);
+
+/** The age groups and paces, as the board tools take them. */
+const AGE_GROUP_IDS = AGE_GROUPS.map((group) => group.id);
+const PACE_IDS = PACES.map((pace) => pace.id);
+
+/** The practice drills, as the practice tool takes them. */
+const DRILL_IDS = DRILLS.map((drill) => drill.id);
 
 /** The BWRAF letters, as the checklist tool takes them. */
 const CHECKLIST_KEYS = ['B', 'W', 'R', 'A', 'F'];
@@ -48,6 +56,8 @@ class SiteActions {
     actions.register(SiteActions.checklistAction());
     actions.register(SiteActions.weightAction());
     actions.register(SiteActions.briefingAction());
+    actions.register(SiteActions.practiceScoresAction());
+    actions.register(SiteActions.openDrillAction());
     actions.register(SiteActions.boardAction());
     actions.register(SiteActions.findBuddiesAction());
     actions.register(SiteActions.postBuddyAction());
@@ -438,7 +448,7 @@ class SiteActions {
   static findBuddiesAction() {
     return {
       name: 'find_buddies',
-      description: 'Rank the buddy board for one dive day and return the posts that fit, best first, each with its score and the reasons it matched. Changes nothing on the page. Give the point when the visitor named one, the date when they gave one, and their certification level and deepest planned depth when they said them. A post further than ten days from the date, or needing a higher level than the visitor has, is left out.',
+      description: 'Rank the buddy board for one dive day and return the posts that fit, best first, each with its score and the reasons it matched. Changes nothing on the page. Give the point when the visitor named one, the date when they gave one, and their certification level and deepest planned depth when they said them. Set solo to true when they want a solo diver, and give the age group and dive pace when they named them. A post further than ten days from the date, needing a higher level than the visitor has, or outside the age group or pace asked for is left out.',
       effect: 'read',
       inputSchema: {
         type: 'object',
@@ -457,7 +467,21 @@ class SiteActions {
           level: {
             type: 'string',
             enum: LEVEL_IDS,
-            description: 'The visitor\'s certification level: open_water, advanced or rescue.',
+            description: 'The visitor\'s certification level: open_water, advanced, rescue or divemaster.',
+          },
+          solo: {
+            type: 'boolean',
+            description: 'True when the visitor wants a solo diver: only posts with the solo badge are returned. Leave it out otherwise.',
+          },
+          ageGroup: {
+            type: 'string',
+            enum: AGE_GROUP_IDS,
+            description: 'The visitor\'s age group: 20s, 30s, 40s, 50s+, or any for no preference.',
+          },
+          pace: {
+            type: 'string',
+            enum: PACE_IDS,
+            description: 'The dive pace the visitor wants: relaxed (photo), balanced, drift (deep), or any for no preference.',
           },
           maxDepthM: {
             type: 'number',
@@ -489,7 +513,7 @@ class SiteActions {
   static postBuddyAction() {
     return {
       name: 'post_buddy_request',
-      description: 'Call it only when the visitor asks. Put their buddy request on the board and return the post with the whole board. The site refuses a date in the past, a note shorter than ten characters, and a depth outside 5 to 40 m. The post is kept in this browser only, and the visitor can remove it on the page. Does not contact anyone.',
+      description: 'Call it only when the visitor asks. Put their buddy request on the board and return the post with the whole board. The site refuses a date in the past, a note shorter than ten characters, and a depth outside 5 to 40 m. Pass solo, the age group and the pace only when the visitor gave them: they are the badges other divers filter on. The post is kept in this browser only, and the visitor can remove it on the page. Does not contact anyone.',
       effect: 'write',
       inputSchema: {
         type: 'object',
@@ -509,7 +533,21 @@ class SiteActions {
           level: {
             type: 'string',
             enum: LEVEL_IDS,
-            description: 'The level the buddy the visitor wants should have at least: open_water, advanced or rescue.',
+            description: 'The level the buddy the visitor wants should have at least: open_water, advanced, rescue or divemaster.',
+          },
+          solo: {
+            type: 'boolean',
+            description: 'True when the visitor dives solo and wants the solo badge on the post. Leave it out otherwise.',
+          },
+          ageGroup: {
+            type: 'string',
+            enum: AGE_GROUP_IDS,
+            description: 'The visitor\'s age group: 20s, 30s, 40s, 50s+, or any when they did not say.',
+          },
+          pace: {
+            type: 'string',
+            enum: PACE_IDS,
+            description: 'The dive pace of the day: relaxed (photo), balanced, drift (deep), or any when they did not say.',
           },
           planDepthM: {
             type: 'number',
@@ -588,6 +626,70 @@ class SiteActions {
    */
   static briefing(args) {
     return App.page.getBriefing(args.diveType);
+  }
+
+  /**
+   * Describe the read that returns the practice arena's scores.
+   *
+   * :return: The action definition.
+   */
+  static practiceScoresAction() {
+    return {
+      name: 'get_practice_scores',
+      description: 'Read the practice arena\'s scores: the three drills (buddy check, buoyancy, emergency and hand signals), each with its best score and whether it passes 70, the total out of 300, and which drill the page shows. Changes nothing. Call it when the visitor asks how their practice is going, and after a drill, to say what is left to pass. Say the scores are kept in this browser and are a dry-land drill, not a certification.',
+      effect: 'read',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+      execute: SiteActions.practiceScores,
+    };
+  }
+
+  /**
+   * Read the practice scores through the page object.
+   *
+   * :return: The practice report.
+   */
+  static practiceScores() {
+    return App.page.practiceReport();
+  }
+
+  /**
+   * Describe the write that opens one practice drill on the page.
+   *
+   * :return: The action definition.
+   */
+  static openDrillAction() {
+    return {
+      name: 'open_practice_drill',
+      description: 'Call it only when the visitor asks to practise something. Open one drill of the practice arena on the page and return the drill now showing with the scores. The buddy check drill puts the five BWRAF steps in order, the buoyancy drill runs the depth, ascent rate and 5 m safety stop, the emergency drill asks six signal and emergency questions, and scores shows the badges. The visitor does the drill itself on the page.',
+      effect: 'write',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['drill'],
+        properties: {
+          drill: {
+            type: 'string',
+            enum: DRILL_IDS,
+            description: 'The drill to open: bwraf, buoyancy, signals or card.',
+          },
+        },
+      },
+      execute: SiteActions.openDrill,
+    };
+  }
+
+  /**
+   * Open a drill through the page's own arena.
+   *
+   * :param args: The validated drill id.
+   * :return: The drill now showing, or ok false with the site's reason.
+   */
+  static openDrill(args) {
+    return App.page.openPractice(args.drill);
   }
 }
 

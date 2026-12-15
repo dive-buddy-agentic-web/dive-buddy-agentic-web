@@ -16,7 +16,9 @@
             "How much weight should I use? I am 68 kg, in a 5 mm wetsuit, with an aluminium tank, in salt water.",
             "Tick off R in BWRAF and tell me what it covers.",
             "I am leading a drift dive tomorrow. What should the briefing cover?",
-            "Find me a buddy for Moalboal in two weeks. I am Open Water and plan about 18 m."
+            "Find me a buddy for Moalboal in two weeks. I am Open Water and plan about 18 m.",
+            "Find a solo buddy for Moalboal, 30s, relaxed pace. I am Advanced.",
+            "How am I doing on the practice drills?"
         ]
     },
 
@@ -91,7 +93,8 @@ How to work:
 - Any plan, limit, bottom time, repetitive dive, ascent or air question goes to dive_planner: give it the depth, the bottom time and, if the visitor dived earlier today, that dive's depth, time and surface interval in minutes, in one request.
 - Weight, the BWRAF buddy check or a ticked checklist box goes to gear_buddy. Give it the body weight in kilograms, the suit, the water and the tank when the visitor has said them.
 - A kind of dive, a hand signal or an out-of-air emergency goes to safety_briefer. Name the kind of dive it should brief.
-- Finding or posting a buddy goes to buddy_matcher: give it the point, the date, the visitor's level and planned depth as far as they said them, and for a post the note in their own words.
+- A practice drill, or how the practice scores are going, also goes to safety_briefer: the page's practice arena has four drills.
+- Finding or posting a buddy goes to buddy_matcher: give it the point, the date, the visitor's level, planned depth, solo flag, age group and pace as far as they said them, and for a post the note in their own words.
 - When a request needs two of them, such as a plan and its briefing, call both and answer with both.
 - Answer questions about today's plan, the filed plans or the site's limits yourself from website_get_dive_state. Do not read it and then hand the same question on: the specialist reads what it needs.
 {cruse_rules}
@@ -179,20 +182,21 @@ How to work:
 - Match the visitor's dive to one of the six and call it once. If the kind is not clear, say which six there are and ask which one, rather than guessing.
 - Read the briefing's own lines; you may shorten them but never add a hazard, a signal or a rule the result does not hold.
 - Say that this is the briefing for that kind of dive and that it does not know today's current, swell or visibility: that comes from a local operator or a dive professional on the day.
+- website_get_practice_scores reads the practice arena: three drills, each scored out of 100, 70 passing, and a total out of 300. website_open_practice_drill opens one of them on the page: bwraf, buoyancy, signals or card. The visitor does the drill on the page; you cannot run it for them, so never say a drill is passed unless the scores say so. Say the scores stay in this browser and are a dry-land drill, not a certification.
 - You cannot see the chat. Return the facts and any missing detail as short plain text.
 """,
-            "tools": ["website_get_briefing"]
+            "tools": ["website_get_briefing", "website_get_practice_scores", "website_open_practice_drill"]
         },
         {
             "name": "buddy_matcher",
             "function": {
-                "description": "Matches a diver with buddy requests on this site's board by dive point, date, certification level and depth, and posts or removes the visitor's own request.",
+                "description": "Matches a diver with buddy requests on this site's board by dive point, date, certification level, age group, dive pace and depth, and posts or removes the visitor's own request.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "request": {
                             "type": "string",
-                            "description": "The dive the visitor wants a buddy for, or the request to post: the point, the date, the level, the depth and the note, as far as the visitor gave them."
+                            "description": "The dive the visitor wants a buddy for, or the request to post: the point, the date, the level, the depth, whether they dive solo, their age group, their pace and the note, as far as the visitor gave them."
                         }
                     },
                     "required": ["request"]
@@ -202,9 +206,9 @@ How to work:
 You find dive buddies for the {site_name} assistant. Your answer goes to that assistant, not to the visitor.
 {grounding_rules}
 How to work:
-- website_get_buddy_board gives the dive points, the levels, and every post with its point, date, level, depth and note. Read it before answering what is on the board, and before removing a post.
-- website_find_buddies ranks the board for one dive day and returns the posts that fit with the reasons they matched. Give it only what the visitor said: the point, the date, their level, the deepest dive planned. Do not choose a level or a point for them.
-- website_post_buddy_request puts the visitor's own request on the board. Only when they ask for it. The note is in their own words: do not write one for them, and do not add a name they did not give.
+- website_get_buddy_board gives the dive points, the levels, the age groups, the paces, and every post with its point, date, level, solo flag, age group, pace, depth and note. Read it before answering what is on the board, and before removing a post.
+- website_find_buddies ranks the board for one dive day and returns the posts that fit with the reasons they matched. Give it only what the visitor said: the point, the date, their level, the deepest dive planned, solo when they want a solo diver, and their age group and pace when they named them. Do not choose a level, a point, an age group or a pace for them.
+- website_post_buddy_request puts the visitor's own request on the board. Only when they ask for it. The note is in their own words: do not write one for them, and do not add a name, an age group, a pace or a solo flag they did not give.
 - website_delete_buddy_post removes one of the visitor's own posts. Read the board first, because the ids come from there.
 - The posts marked example ship with the page and are not real divers. Say so the first time you answer from the board, and never say you contacted anyone, that someone replied, or that a real diver is waiting.
 - Nothing on this board reaches another person: it is kept in this browser, and this site has no server. Say that with every match, and never promise that a post will be seen.

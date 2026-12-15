@@ -20,7 +20,8 @@ conforming to the [minimum viable specification for a worldwide agentic web](htt
 | **Dive planner** | Enter a depth and a bottom time, and optionally a dive earlier in the day with its surface interval. You get the printed limit at that depth, the residual nitrogen the first dive leaves, what is left, the ascent with its 5 m safety stop, the total runtime, an air estimate, tissue loading, the no-fly wait and every warning. |
 | **Today's plan** | Dives in the order you will dive them. Filing a plan locks it to a code such as `DB-7K3Q` that cannot be edited or deleted on the page. |
 | **Buddy check** | The five BWRAF letters with what to check for each, and a weight estimate from body weight, suit, water, tank and experience. |
-| **Find a buddy** | A board of buddy requests by dive point (Jeju Munseom, Gangwon Goseong, Cebu Moalboal, Okinawa Kerama, Batangas Anilao, Gangwon Donghae), date and level (Open Water, Advanced, Rescue). Filter it, post your own request, and read the ranked matches with the reason each one fits. |
+| **Find a buddy** | A board of buddy requests by dive point (Jeju Munseom, Gangwon Goseong, Cebu Moalboal, Okinawa Kerama, Batangas Anilao, Gangwon Donghae), date, age group (20s to 50s+), certification level (Open Water, Advanced, Rescue, Divemaster+) and dive pace (relaxed and photo, balanced, deep and drift), with a solo-diver filter and badge. Filter it, post your own request, and read the ranked matches with the reason each one fits. |
+| **Practice arena** | Four drills in a neon ocean HUD: the five BWRAF checks in order, a live buoyancy and 5 m safety stop drill with depth and air gauges, six emergency and hand-signal situations with their own pictures, and a score card — 70 points passes each drill. |
 | **Briefing** | Six kinds of dive (shore reef, boat reef, wreck, drift, night, deep) with what can go wrong and what the plan must cover, 14 hand signals, and the emergency swimming ascent. |
 | **Local rule mode** | Every check above, answered without any AI model and without an API key. |
 | **Ask DiveBuddy** | The agent network, with a Bring-Your-Own-Key settings panel (Otari, OpenRouter, OpenAI, Anthropic, Google and others). |
@@ -38,7 +39,7 @@ owns plans.
 dive_buddy              (front) reads the page, and hands work to the four below
 ├── dive_planner        computes a plan, adds and removes dives, files the plan
 ├── gear_buddy          estimates weight, walks the BWRAF checklist
-├── safety_briefer      briefs a kind of dive, its signals and the emergency ascent
+├── safety_briefer      briefs a kind of dive, its signals and the emergency ascent, and opens the practice drills
 └── buddy_matcher       matches the buddy board, posts and removes a request
 ```
 
@@ -52,8 +53,10 @@ dive_buddy              (front) reads the page, and hands work to the four below
 | `set_checklist_item` | write | `App.page.setChecklistItem()` |
 | `estimate_weight` | read | `estimateWeight()` in `js/dive-model.js` |
 | `get_briefing` | read | `briefingFor()` in `js/reference.js` |
+| `get_practice_scores` | read | `Practice.report()` in `js/practice.js` |
+| `open_practice_drill` | write | `Practice.open()` in `js/practice.js` |
 | `get_buddy_board` | read | `App.page.getBoard()` |
-| `find_buddies` | read | `matchBuddies()` in `js/buddy-board.js` |
+| `find_buddies` | read | `matchBuddies()` in `js/buddy-board.js` (point, date, level, solo, age group, pace, depth) |
 | `post_buddy_request` | write | `App.page.postRequest()` |
 | `delete_buddy_post` | write | `App.page.deletePost()` |
 
@@ -75,7 +78,7 @@ Check it with the skill's own script:
 
 ```shell
 node skills/agentify-website/scripts/check_partner.mjs \
-  https://dive-buddy-agentic-web.github.io/dive-buddy-agentic-web/divebuddy
+  https://y5mk24p6yb-ship-it.github.io/dive-buddy-agentic-web/divebuddy
 ```
 
 ## Run it locally
@@ -120,8 +123,9 @@ js/dive-model.js           the dive maths: printed limits, residual nitrogen, as
 js/reference.js            BWRAF, dive types, hand signals, the emergency ascent, the site's rules
 js/app.js                  the page object every form and every action calls
 js/local-rules.js          local rule mode, which answers without a model
-js/buddy-board.js          the dive points, levels, example posts and the matching
-site-actions.js            registers the eight actions the agents can call
+js/buddy-board.js          the dive points, levels, age groups, paces, example posts and the matching
+js/practice.js             the practice arena: the four drills, their marking and their pictures
+site-actions.js            registers the fourteen actions the agents can call
 site.js                    mounts the runtime and owns the filing dialog
 divebuddy.hocon            the network, as authored
 divebuddy.network.json     the same network, resolved for the browser (generated)
