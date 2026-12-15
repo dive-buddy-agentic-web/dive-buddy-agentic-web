@@ -10,8 +10,8 @@ Built for the [Open Agentic Web Challenge](https://open-agentic-web.devpost.com)
 conforming to the [minimum viable specification for a worldwide agentic web](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md)
 (profile 0.3).
 
-- Live site: <https://y5mk24p6yb-ship-it.github.io/dive-buddy-agentic-web/>
-- Network URL: `https://y5mk24p6yb-ship-it.github.io/dive-buddy-agentic-web/divebuddy`
+- Live site: <https://dive-buddy-agentic-web.github.io/dive-buddy-agentic-web/>
+- Network URL: `https://dive-buddy-agentic-web.github.io/dive-buddy-agentic-web/divebuddy`
 
 ## What a visitor can do
 
@@ -75,7 +75,7 @@ Check it with the skill's own script:
 
 ```shell
 node skills/agentify-website/scripts/check_partner.mjs \
-  https://y5mk24p6yb-ship-it.github.io/dive-buddy-agentic-web/divebuddy
+  https://dive-buddy-agentic-web.github.io/dive-buddy-agentic-web/divebuddy
 ```
 
 ## Run it locally
