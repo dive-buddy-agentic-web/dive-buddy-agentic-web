@@ -112,9 +112,11 @@ What the page promises, and the code keeps:
   session, model key, name or email.
 - **Answers are shown, and so are failures.** A successful answer is drawn as a card
   (the entitlement and its regimes, or the check's verdict and issues, or the directory
-  results) with the raw response under a fold and a link to the service. A refused
-  request, a JSON-RPC error, an HTTP error, a timeout (20 s) or a blocked/unreachable
-  call each say what happened and link to the service; a read changes nothing there.
+  results) with the raw response under a fold and a link to the service. While the
+  request is in flight the result area says "Waiting for response… (up to 35 s)".
+  A refused request, a JSON-RPC error, an HTTP error, a timeout (35 s) or a
+  blocked/unreachable call each say what happened and link to the service; a read
+  changes nothing there.
 - **A transparent log, and a reset.** Every consent decision and every request is listed
   with its time, status, HTTP code, duration, the JSON sent and the response read.
   *Withdraw consent & clear log* drops a waiting request, aborts a call in flight, and
