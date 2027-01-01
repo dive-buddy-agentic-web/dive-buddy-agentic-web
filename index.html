@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="styles.css">
     <script type="module" src="js/app.js"></script>
     <script type="module" src="js/local-rules.js"></script>
+    <script type="module" src="js/web-agents.js"></script>
     <script type="module" src="site.js"></script>
   </head>
   <body>
@@ -25,6 +26,7 @@
         <a href="#arena">Practice</a>
         <a href="#board">Find a buddy</a>
         <a href="#assistant">Ask</a>
+        <a href="#peers">Peers</a>
       </nav>
       <p class="head-note">Open agentic web · runs in your browser</p>
     </header>
@@ -590,6 +592,155 @@
             </details>
           </div>
           <div id="sample-queries" class="chips"></div>
+        </div>
+      </section>
+
+      <section id="peers" class="section" aria-labelledby="peers-heading">
+        <div class="section-head">
+          <h2 id="peers-heading">Connected web agents</h2>
+          <p>Two other agentic websites this page can ask for you: <strong>FlightRights Desk</strong>, for flight
+            compensation after a disrupted dive trip, and <strong>Agent Atlas</strong>, to check another agentic site
+            before you link to it. <strong>Nothing is sent when the page loads.</strong> Every request waits on a
+            consent card that names the service, shows the exact JSON that will be sent, and says that the tool is
+            read-only.</p>
+        </div>
+
+        <div class="peers-shell">
+          <div class="peers-bar">
+            <p class="peers-kicker">Visitor consent card · public read-only MCP (JSON-RPC 2.0)</p>
+            <p class="peers-count" id="peers-count">0 requests sent this visit</p>
+          </div>
+
+          <div class="peers-grid">
+            <article class="peer-card" aria-labelledby="peer-fr-title">
+              <header class="peer-head">
+                <div>
+                  <p class="peer-tag">Travel · passenger rights</p>
+                  <h3 class="peer-name" id="peer-fr-title">FlightRights Desk</h3>
+                  <p class="peer-host">flightrights-desk.bedir-ai.workers.dev · <code>/mcp</code></p>
+                </div>
+                <a class="peer-open" href="https://flightrights-desk.bedir-ai.workers.dev/" target="_blank" rel="noopener noreferrer">Open site ↗</a>
+              </header>
+              <p class="peer-purpose">A flight delayed, cancelled or overbooked on the way to a dive? Check the statutory
+                compensation on the route under EU261, UK261, Turkish SHY-PASSENGER and US DOT. Read-only tool
+                <code>calculate_route_entitlement</code>; covers 72 airports and 32 airlines.</p>
+
+              <form id="fr-form" class="peer-form" novalidate>
+                <div class="peer-row">
+                  <div class="field">
+                    <label for="fr-origin">From airport</label>
+                    <select id="fr-origin"></select>
+                  </div>
+                  <div class="field">
+                    <label for="fr-destination">To airport</label>
+                    <select id="fr-destination"></select>
+                  </div>
+                </div>
+                <div class="peer-row">
+                  <div class="field">
+                    <label for="fr-carrier">Airline</label>
+                    <select id="fr-carrier"></select>
+                  </div>
+                  <div class="field">
+                    <label for="fr-disruption">Disruption</label>
+                    <select id="fr-disruption">
+                      <option value="delay">Arrival delay</option>
+                      <option value="cancellation">Cancellation</option>
+                      <option value="denied_boarding">Involuntary denied boarding</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="peer-row three">
+                  <div class="field">
+                    <label for="fr-delay">Arrival delay (h)</label>
+                    <input id="fr-delay" type="number" inputmode="decimal" min="0" max="72" step="0.1" value="4.2">
+                  </div>
+                  <div class="field">
+                    <label for="fr-cause">Reported cause</label>
+                    <select id="fr-cause"></select>
+                  </div>
+                  <div class="field">
+                    <label for="fr-passengers">Passengers</label>
+                    <input id="fr-passengers" type="number" inputmode="numeric" min="1" max="9" step="1" value="1">
+                  </div>
+                </div>
+                <p class="peer-examples-label">Example routes</p>
+                <div class="peer-chips" id="fr-examples"></div>
+                <p id="fr-feedback" class="peer-feedback" role="alert"></p>
+                <button type="submit" class="peer-send">Review request &amp; consent…</button>
+              </form>
+              <div class="peer-result" id="fr-result" role="status" hidden></div>
+            </article>
+
+            <article class="peer-card" aria-labelledby="peer-atlas-title">
+              <header class="peer-head">
+                <div>
+                  <p class="peer-tag">Directory · spec checks · trust</p>
+                  <h3 class="peer-name" id="peer-atlas-title">Agent Atlas</h3>
+                  <p class="peer-host">agent-atlas-phi.vercel.app · <code>/api/mcp</code></p>
+                </div>
+                <a class="peer-open" href="https://agent-atlas-phi.vercel.app/" target="_blank" rel="noopener noreferrer">Open site ↗</a>
+              </header>
+              <p class="peer-purpose">Check an agentic website against the worldwide agentic web spec — its manifest, agents,
+                peer policy and trust warnings — or search the directory by what a site does. Read-only tools
+                <code>check_site</code> and <code>search_directory</code>.</p>
+
+              <form id="atlas-check-form" class="peer-form" novalidate>
+                <div class="field">
+                  <label for="atlas-url">Site or network URL to check</label>
+                  <input id="atlas-url" type="url" inputmode="url" spellcheck="false" value="https://dive-buddy-agentic-web.github.io/dive-buddy-agentic-web/divebuddy">
+                </div>
+                <p class="peer-examples-label">Try</p>
+                <div class="peer-chips" id="atlas-check-examples"></div>
+                <p id="atlas-check-feedback" class="peer-feedback" role="alert"></p>
+                <button type="submit" class="peer-send">Review check &amp; consent…</button>
+              </form>
+
+              <form id="atlas-search-form" class="peer-form peer-form-spaced" novalidate>
+                <div class="field">
+                  <label for="atlas-query">Search the directory by what a site does (top 5)</label>
+                  <input id="atlas-query" type="text" maxlength="120" spellcheck="false" placeholder="flight compensation">
+                </div>
+                <p class="peer-examples-label">Try</p>
+                <div class="peer-chips" id="atlas-search-examples"></div>
+                <p id="atlas-search-feedback" class="peer-feedback" role="alert"></p>
+                <button type="submit" class="peer-send">Review search &amp; consent…</button>
+              </form>
+              <div class="peer-result" id="atlas-result" role="status" hidden></div>
+            </article>
+          </div>
+
+          <section class="consent-card" id="peers-consent" hidden aria-labelledby="peers-consent-title">
+            <p class="consent-eyebrow">Visitor consent card · nothing has been sent yet</p>
+            <h3 class="consent-title" id="peers-consent-title" tabindex="-1">Send this request?</h3>
+            <p class="consent-lede" id="peers-consent-lede"></p>
+            <dl class="consent-facts">
+              <div><dt>Service</dt><dd id="peers-consent-service"></dd></div>
+              <div><dt>Domain</dt><dd id="peers-consent-domain"></dd></div>
+              <div><dt>Endpoint</dt><dd id="peers-consent-endpoint"></dd></div>
+              <div><dt>Tool</dt><dd id="peers-consent-tool"></dd></div>
+              <div><dt>Access</dt><dd id="peers-consent-access"></dd></div>
+            </dl>
+            <p class="consent-data" id="peers-consent-data"></p>
+            <pre class="consent-json" id="peers-consent-json" tabindex="0" aria-label="Exact JSON that will be sent"></pre>
+            <p class="consent-private" id="peers-consent-private"></p>
+            <div class="consent-actions">
+              <button type="button" class="peer-send" id="peers-consent-approve">Consent once &amp; send</button>
+              <button type="button" class="peer-ghost" id="peers-consent-cancel">Cancel</button>
+              <button type="button" class="peer-ghost" id="peers-consent-decline">Decline &amp; clear</button>
+            </div>
+            <p class="consent-foot">Consent is for this one request only — nothing is remembered for the next one.
+              You can withdraw it and clear the log below at any time.</p>
+          </section>
+
+          <div class="peers-log-wrap">
+            <div class="peers-log-head">
+              <h3 class="peers-log-title">Consent &amp; request log</h3>
+              <button type="button" class="peer-ghost" id="peers-reset">Withdraw consent &amp; clear log</button>
+            </div>
+            <p class="peers-log-empty" id="peers-log-empty">No request has been sent. Nothing leaves this browser until you approve a consent card.</p>
+            <ol class="peers-log" id="peers-log"></ol>
+          </div>
         </div>
       </section>
 
