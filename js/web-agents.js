@@ -146,7 +146,7 @@ export const ATLAS_CHECK_EXAMPLES = [
 export const ATLAS_SEARCH_EXAMPLES = ['flight compensation', 'travel', 'dive'];
 
 /** How long one call may take before the page gives up waiting. */
-export const TIMEOUT_MS = 20000;
+export const TIMEOUT_MS = 35000;
 
 /** The most characters of a response text the log keeps. */
 const LOG_TEXT_LIMIT = 6000;
@@ -699,6 +699,23 @@ function rawBlock(title, text) {
  */
 function attribution(peer) {
   return `<p class="peer-attrib">Third-party answer from <a href="${escapeHtml(peer.site)}" target="_blank" rel="noopener noreferrer">${escapeHtml(peer.name)}</a>'s public read-only MCP server. This is information, not legal advice.</p>`;
+}
+
+/**
+ * The card drawn in a peer's result area while its consented request is in flight.
+ *
+ * :param pending: The request the visitor approved.
+ * :param timeoutMs: How long the page will wait for the answer.
+ * :return: The HTML.
+ */
+export function renderWaiting(pending, timeoutMs = TIMEOUT_MS) {
+  const peer = PEERS[pending.peerId];
+  const seconds = Math.max(1, Math.round(timeoutMs / 1000));
+  return `<div class="peer-answer is-waiting">
+      <p class="peer-answer-tag">${escapeHtml(peer.name)} · ${escapeHtml(pending.tool)} · read-only request</p>
+      <p class="peer-verdict">Waiting for response… (up to ${seconds} s)</p>
+      <p class="peer-answer-line">The request was sent after your consent. You can stop waiting with “Withdraw consent &amp; clear log”.</p>
+    </div>`;
 }
 
 /**
@@ -1369,6 +1386,7 @@ export class WebAgents {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this.controller = controller;
     const timer = controller ? setTimeout(() => controller.abort(), this.timeoutMs) : null;
+    this.renderWaiting(pending);
     const outcome = {
       ok: false,
       status: 'blocked',
@@ -1468,6 +1486,17 @@ export class WebAgents {
     this.renderResult(outcome);
     this.renderLog();
     return outcome;
+  }
+
+  /**
+   * Show, in the peer's result area, that the consented request is waiting for an answer.
+   *
+   * :param pending: The request the visitor approved.
+   */
+  renderWaiting(pending) {
+    const target = pending.peerId === 'flightrights' ? 'fr-result' : 'atlas-result';
+    this.setHtml(target, renderWaiting(pending, this.timeoutMs));
+    this.setHidden(target, true);
   }
 
   /**
