@@ -1,6 +1,9 @@
 {
   "version": 1,
   "networks": {
-    "<network_name>": {}
+    "divebuddy": {
+      "flightrights_desk": "https://flightrights-desk.bedir-ai.workers.dev/flightrights_desk",
+      "agent_atlas": "https://agent-atlas-phi.vercel.app/agent_atlas"
+    }
   }
 }
