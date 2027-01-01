@@ -5,7 +5,7 @@
       "name": "divebuddy",
       "front_man": "dive_buddy",
       "hocon": "./divebuddy.network.json",
-      "description": "Plans a scuba dive against the printed no-decompression limits, works out the weight a diver needs, walks the BWRAF buddy check and briefs the water.",
+      "description": "Plans a scuba dive against the printed no-decompression limits, works out the weight a diver needs, walks the BWRAF buddy check and briefs the water. Asks its two declared peer agents only on the visitor's consent: FlightRights Desk for flight compensation after a disrupted dive trip, and Agent Atlas for a site conformance check.",
       "tags": [
         "agentified-website",
         "scuba",
@@ -28,11 +28,14 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
-  "allowed_peers": [],
+  "allowed_peers": [
+    "https://flightrights-desk.bedir-ai.workers.dev",
+    "https://agent-atlas-phi.vercel.app"
+  ],
   "peer_policy": {
     "mode": "closed",
     "deny_origins": [],
-    "note": "Agents that run on this page, and this page's own actions only. No other site is contacted."
+    "note": "Contacts only the two peers in allowed_peers - FlightRights Desk (/mcp) and Agent Atlas (/api/mcp) - through their public, read-only MCP tools, and only after the visitor approves the consent card on the page. Nothing is contacted when the page loads. The page's own actions need no consent."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -57,7 +60,26 @@
         "url": "divebuddy"
       }
     ],
-    "imports": [],
+    "imports": [
+      {
+        "network": "flightrights_desk",
+        "front_man": "passenger_advocate",
+        "url": "https://flightrights-desk.bedir-ai.workers.dev/flightrights_desk",
+        "mcp": "https://flightrights-desk.bedir-ai.workers.dev/mcp",
+        "access": "read-only",
+        "consent": "visitor-consent-card",
+        "purpose": "Statutory flight compensation (EU261, UK261, Turkish SHY-PASSENGER, US DOT) for a dive-trip flight that was delayed, cancelled or overbooked."
+      },
+      {
+        "network": "agent_atlas",
+        "front_man": "atlas_guide",
+        "url": "https://agent-atlas-phi.vercel.app/agent_atlas",
+        "mcp": "https://agent-atlas-phi.vercel.app/api/mcp",
+        "access": "read-only",
+        "consent": "visitor-consent-card",
+        "purpose": "Directory search and spec conformance check (check_site, search_directory) before linking to another agentic website."
+      }
+    ],
     "link_updates": {
       "mode": "browser-local"
     }
