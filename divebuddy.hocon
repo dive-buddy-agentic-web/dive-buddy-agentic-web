@@ -9,7 +9,7 @@
 # commondefs.replacement_strings and {placeholder} instead.
 {
     "metadata": {
-        "description": "Plans a scuba dive against the printed no-decompression limits, works out the weight a diver needs, walks the BWRAF buddy check and briefs the water.",
+        "description": "Plans a scuba dive against the printed no-decompression limits, works out the weight a diver needs, walks the BWRAF buddy check and briefs the water. Asks its two declared peer agents only on the visitor's consent: FlightRights Desk for flight compensation after a disrupted dive trip, and Agent Atlas for a site conformance check.",
         "sample_queries": [
             "I want 18 m for 40 minutes on a single tank. Is that inside the no-decompression limit?",
             "I did 24 m for 25 minutes this morning and waited an hour. What is left at 15 m?",
@@ -30,6 +30,11 @@
 
     "cruse": {
         "version": 1
+    },
+
+    "link_labels": {
+        "https://flightrights-desk.bedir-ai.workers.dev/mcp": "FlightRights Desk",
+        "https://agent-atlas-phi.vercel.app/api/mcp": "Agent Atlas"
     },
 
     "commondefs": {
