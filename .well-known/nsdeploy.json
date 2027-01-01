@@ -11,7 +11,26 @@
       "url": "divebuddy"
     }
   ],
-  "imports": [],
+  "imports": [
+    {
+      "network": "flightrights_desk",
+      "front_man": "passenger_advocate",
+      "url": "https://flightrights-desk.bedir-ai.workers.dev/flightrights_desk",
+      "mcp": "https://flightrights-desk.bedir-ai.workers.dev/mcp",
+      "access": "read-only",
+      "consent": "visitor-consent-card",
+      "purpose": "Statutory flight compensation (EU261, UK261, Turkish SHY-PASSENGER, US DOT) for a dive-trip flight that was delayed, cancelled or overbooked."
+    },
+    {
+      "network": "agent_atlas",
+      "front_man": "atlas_guide",
+      "url": "https://agent-atlas-phi.vercel.app/agent_atlas",
+      "mcp": "https://agent-atlas-phi.vercel.app/api/mcp",
+      "access": "read-only",
+      "consent": "visitor-consent-card",
+      "purpose": "Directory search and spec conformance check (check_site, search_directory) before linking to another agentic website."
+    }
+  ],
   "link_updates": {
     "mode": "browser-local"
   }
