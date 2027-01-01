@@ -4,7 +4,9 @@ DiveBuddy AI plans a recreational scuba dive against the printed no-decompressio
 limits, works out the lead a diver needs, walks the BWRAF buddy check and briefs the
 water before anyone gets in. It is an ordinary static site — HTML, CSS, JavaScript and
 JSON — that publishes a three-agent network, runs it in the visitor's own browser with
-the visitor's own model key, and can be called by other agentic websites.
+the visitor's own model key, can be called by other agentic websites, and can itself ask
+two declared peer agents — FlightRights Desk and Agent Atlas — after the visitor approves
+a consent card on the page.
 
 Built for the [Open Agentic Web Challenge](https://open-agentic-web.devpost.com) and
 conforming to the [minimum viable specification for a worldwide agentic web](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md)
@@ -24,6 +26,7 @@ conforming to the [minimum viable specification for a worldwide agentic web](htt
 | **Practice arena** | Four drills in a neon ocean HUD: the five BWRAF checks in order, a live buoyancy and 5 m safety stop drill with depth and air gauges, six emergency and hand-signal situations with their own pictures, and a score card — 70 points passes each drill. |
 | **Briefing** | Six kinds of dive (shore reef, boat reef, wreck, drift, night, deep) with what can go wrong and what the plan must cover, 14 hand signals, and the emergency swimming ascent. |
 | **Local rule mode** | Every check above, answered without any AI model and without an API key. |
+| **Connected web agents** | Two peer sites the page can ask, only after a visitor consent card: FlightRights Desk for flight compensation after a disrupted dive trip, and Agent Atlas to check an agentic site or search its directory. Nothing is sent when the page loads; each call is read-only and shown in a consent and request log. |
 | **Ask DiveBuddy** | The agent network, with a Bring-Your-Own-Key settings panel (Otari, OpenRouter, OpenAI, Anthropic, Google and others). |
 
 The site is a planning aid, not a dive computer: it has no weather, tide, current or
@@ -78,8 +81,51 @@ Check it with the skill's own script:
 
 ```shell
 node skills/agentify-website/scripts/check_partner.mjs \
-  https://y5mk24p6yb-ship-it.github.io/dive-buddy-agentic-web/divebuddy
+  https://dive-buddy-agentic-web.github.io/dive-buddy-agentic-web/divebuddy
 ```
+
+## Connected web agents (visitor consent)
+
+Two other agentic websites publish public, read-only MCP servers (JSON-RPC 2.0 over
+HTTP). `js/web-agents.js` adds the page's **Connected web agents** section, which can
+ask them — and only after the visitor approves a consent card.
+
+| Peer | MCP endpoint | Read-only tool | What it answers |
+| --- | --- | --- | --- |
+| **FlightRights Desk** (with Disruption Ledger) | `https://flightrights-desk.bedir-ai.workers.dev/mcp` | `calculate_route_entitlement` | Statutory flight compensation for a delayed, cancelled or overbooked flight: EU261, UK261, Turkish SHY-PASSENGER and US DOT, with the great-circle distance and the cause precedent. 72 airports, 32 airlines, 6 causes. |
+| **Agent Atlas** | `https://agent-atlas-phi.vercel.app/api/mcp` | `check_site`, `search_directory` | A site's spec conformance, agents, peer policy, issues and trust level; or a directory search by what a site does. |
+
+What the page promises, and the code keeps:
+
+- **Nothing is sent when the page loads.** `start()` fills the forms and the example
+  chips (the airport, airline and cause lists mirror FlightRights Desk's published
+  reference file), wires the buttons and stops. No request is made until a consent card
+  is approved.
+- **A consent card comes first.** Pressing a form button (or an example chip) only
+  fills the card. It names the service, domain and endpoint, the tool and its purpose,
+  that the tool is read-only, every field of the call in words, and the exact JSON-RPC
+  body that will be posted. Its buttons are *Consent once & send*, *Cancel* and
+  *Decline & clear*.
+- **One request, exactly as previewed.** `approveConsent()` is the only place `fetch`
+  runs. The body is the JSON the card showed, with two headers (`Content-Type`,
+  `Accept`), `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`, and no cookie,
+  session, model key, name or email.
+- **Answers are shown, and so are failures.** A successful answer is drawn as a card
+  (the entitlement and its regimes, or the check's verdict and issues, or the directory
+  results) with the raw response under a fold and a link to the service. A refused
+  request, a JSON-RPC error, an HTTP error, a timeout (20 s) or a blocked/unreachable
+  call each say what happened and link to the service; a read changes nothing there.
+- **A transparent log, and a reset.** Every consent decision and every request is listed
+  with its time, status, HTTP code, duration, the JSON sent and the response read.
+  *Withdraw consent & clear log* drops a waiting request, aborts a call in flight, and
+  forgets every consent and entry. No consent is remembered between requests.
+
+`agent-manifest.json` declares the two origins in `allowed_peers` (mode `closed`), with
+the consent rule in `peer_policy.note` and the peers in `linking.imports`;
+`.well-known/nsdeploy.json` copies the imports, `links.json` binds the two network
+names, and `divebuddy.network.json` / `divebuddy.hocon` carry `link_labels` for the two
+MCP endpoints. Both services answer browsers with CORS headers (FlightRights Desk
+reflects the caller's origin on `/mcp`; Agent Atlas sends `*`), checked 2027-01-01.
 
 ## Run it locally
 
@@ -125,18 +171,19 @@ js/app.js                  the page object every form and every action calls
 js/local-rules.js          local rule mode, which answers without a model
 js/buddy-board.js          the dive points, levels, age groups, paces, example posts and the matching
 js/practice.js             the practice arena: the four drills, their marking and their pictures
+js/web-agents.js           connected web agents: consent card, MCP calls, answers, consent and request log
 site-actions.js            registers the fourteen actions the agents can call
 site.js                    mounts the runtime and owns the filing dialog
 divebuddy.hocon            the network, as authored
 divebuddy.network.json     the same network, resolved for the browser (generated)
 agent-manifest.json        what this site publishes: network, router, actions, theme
-links.json                 this site's peer-network bindings (none yet)
+links.json                 this site's peer-network bindings: flightrights_desk and agent_atlas
 agent-mcp.json             generated from the manifest
 .well-known/               generated discovery files (nsdeploy.json, nsdeploy-agent.json)
 bridge/                    the action bridge other agent sites load, and the three shared reads
 runtime/                   the nsdeploy browser runtime, unchanged
 fonts/                     Nunito, under the SIL Open Font License
-tests/                     the Node tests and their DOM stand-ins
+tests/                     the Node tests, their fixtures and their DOM stand-ins
 ```
 
 ## Hosting
@@ -181,6 +228,12 @@ never leaves the page.
   *example* ship with the page. There is no server, so nothing posted reaches another
   diver, and the assistant is told to say exactly that. What is real here is the matching:
   point, date window, level gate and depth.
+- The connected web agents are two third-party services, and their answers are the
+  services' own, not DiveBuddy AI's: FlightRights Desk's `calculate_route_entitlement`
+  covers only the 72 airports, 32 airlines and 6 causes it lists, and its statutory
+  information is not legal advice. Agent Atlas reads a site's public files as they are at
+  that moment. If a service is down or refuses the browser's origin, the card says so and
+  links to the service; nothing is retried without a new consent.
 
 ## Licence
 
