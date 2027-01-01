@@ -1488,7 +1488,7 @@ export class WebAgents {
     return outcome;
   }
 
-    /**
+  /**
    * Show, in the peer's result area, that the consented request is waiting for an answer.
    *
    * :param pending: The request the visitor approved.
