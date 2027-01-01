@@ -1282,6 +1282,8 @@ body > dialog button { margin-right: 8px; }
 }
 .peer-answer.is-warn { border-color: rgba(251, 191, 36, 0.45); }
 .peer-answer.is-bad { border-color: rgba(251, 113, 133, 0.5); }
+.peer-answer.is-waiting { border-color: rgba(125, 211, 252, 0.55); }
+.peer-answer.is-waiting .peer-verdict { color: #bae6fd; }
 .peer-answer-tag {
   margin: 0 0 6px;
   font-size: 0.66rem;
@@ -1337,6 +1339,14 @@ body > dialog button { margin-right: 8px; }
 }
 .peer-issues li.is-fail { border-left-color: #fb7185; color: #fecdd3; }
 .peer-answer-note { margin: 8px 0 0; font-size: 0.78rem; color: #9fd3e6; overflow-wrap: anywhere; }
+.peer-answer-note a, .peer-answer-line a {
+  color: #7dd3fc;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.peer-answer-note a:hover, .peer-answer-note a:focus-visible,
+.peer-answer-line a:hover, .peer-answer-line a:focus-visible { color: #bae6fd; }
 .peer-raw { margin-top: 10px; }
 .peer-raw summary { cursor: pointer; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.04em; color: #7dd3fc; }
 .peer-raw pre, .peer-log-detail pre {
